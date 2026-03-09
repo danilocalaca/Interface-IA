@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Luma — Assistente</title>
+  <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@300;400&family=Outfit:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="style.css"/>
+</head>
+<body>
+<div class="app">
+
+  <header>
+    <div class="header-name">Luma <em>/ assistente</em></div>
+    <div class="header-sub">inteligência artificial · trabalho Senai</div>
+    <div class="status"><div class="dot"></div> online</div>
+  </header>
+
+  <div class="chat" id="chat">
+    <div class="empty" id="empty">
+      <span class="empty-icon">💬</span>
+      <h2>Oi, eu sou a Luma!</h2>
+      <p>Me mande uma saudação pra começarmos a conversar.</p>
+    </div>
+  </div>
+
+  <div class="input-area">
+    <div class="input-row">
+      <textarea id="input" placeholder="Escreva uma mensagem..." rows="1"
+        onkeydown="handleKey(event)" oninput="resize(this)"></textarea>
+      <button class="send-btn" onclick="send()">↑</button>
+    </div>
+    <div class="hint">Enter para enviar · Shift+Enter nova linha</div>
+  </div>
+
+</div>
+<script>
+  const chat = document.getElementById('chat');
+  const input = document.getElementById('input');
+
+  let nomeUsuario = null;
+
+  const respostas = {
+    oi:        ["Oi! Tudo bem por aí? 😊", "Olá! Que bom te ver aqui!", "Ei! Como vai você?"],
+    bomDia:    ["Bom dia! Espero que seu dia seja incrível! ☀️", "Bom dia! Começou bem?", "Bom dia! Aqui estou, pronta pra conversar."],
+    boaTarde:  ["Boa tarde! Tudo certo por aí?", "Boa tarde! Como está sendo o seu dia?"],
+    boaNoite:  ["Boa noite! Como foi o seu dia?", "Boa noite! Descansando bem?"],
+    tudoBom:   ["Tudo ótimo! E você, como está?", "Estou bem, obrigada! E você?", "Tudo bem por aqui! 😊"],
+    comoVai:   ["Estou indo bem, obrigada por perguntar! E você?", "Tudo certo por aqui! Como você está?", "Bem demais! E você?"],
+    nome:      ["Meu nome é Luma! Prazer em conhecer você. 😊", "Me chamo Luma! Fui criada como projeto escolar.", "Luma! Esse é o meu nome."],
+    tchau:     ["Tchau! Foi um prazer conversar. 👋", "Até mais! Volte sempre.", "Tchau tchau! Cuida-se!"],
+    obrigado:  ["De nada! 😊", "Por nada! Fico feliz em ajudar.", "Disponha!"],
+    padrao:    ["Hmm, não entendi. Tenta me cumprimentar!", "Não sei responder isso ainda. Que tal um oi? 😊"]
+  };
+
+  function norm(s) {
+    return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  }
+
+  function detectarNome(m) {
+    // "meu nome é João" / "me chamo João" / "pode me chamar de João"
+    const match = m.match(/(?:meu nome e|me chamo|pode me chamar de|sou o|sou a)\s+(\w+)/);
+    return match ? match[1] : null;
+  }
+
+  function detectar(msg) {
+    const m = norm(msg);
+
+    const nome = detectarNome(m);
+    if (nome) return { tipo: 'apresentacao', nome };
+
+    if (/bom\s*dia/.test(m))   return { tipo: 'bomDia' };
+    if (/boa\s*tarde/.test(m)) return { tipo: 'boaTarde' };
+    if (/boa\s*noite/.test(m)) return { tipo: 'boaNoite' };
+    if (/\b(tchau|xau|ate mais|ate logo|bye|falou)\b/.test(m)) return { tipo: 'tchau' };
+    if (/\b(oi|ola|e ai|ei|hey|opa|salve|hello|ola)\b/.test(m)) return { tipo: 'oi' };
+    if (/(tudo (bom|bem|certo)|como voce (ta|esta)|como esta voce)/.test(m)) return { tipo: 'tudoBom' };
+    if (/(como vai|como vc vai|como voce vai)/.test(m)) return { tipo: 'comoVai' };
+    if (/(qual.*seu nome|como voce se chama|quem e voce|seu nome)/.test(m)) return { tipo: 'nome' };
+    if (/(obrigad|valeu|vlw|thanks)/.test(m)) return { tipo: 'obrigado' };
+
+    return { tipo: 'padrao' };
+  }
+
+  function sortear(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+  function resize(el) {
+    el.style.height = 'auto';
+    el.style.height = Math.min(el.scrollHeight, 100) + 'px';
+  }
+
+  function handleKey(e) {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
+  }
+
+  function addMsg(role, text) {
+    document.getElementById('empty')?.remove();
+    const wrap = document.createElement('div');
+    wrap.className = `message ${role}`;
+    wrap.innerHTML = `<div class="label">${role === 'ai' ? 'Luma' : 'Você'}</div><div class="bubble">${text}</div>`;
+    chat.appendChild(wrap);
+    chat.scrollTop = chat.scrollHeight;
+  }
+
+  function send() {
+    const text = input.value.trim();
+    if (!text) return;
+    input.value = ''; input.style.height = 'auto';
+    addMsg('user', text);
+
+    document.getElementById('empty')?.remove();
+    const tw = document.createElement('div');
+    tw.className = 'message ai'; tw.id = 'typing';
+    tw.innerHTML = `<div class="label">Luma</div><div class="bubble typing"><span></span><span></span><span></span></div>`;
+    chat.appendChild(tw); chat.scrollTop = chat.scrollHeight;
+
+    setTimeout(() => {
+      tw.remove();
+      const resultado = detectar(text);
+
+      let resposta;
+      if (resultado.tipo === 'apresentacao') {
+        nomeUsuario = resultado.nome.charAt(0).toUpperCase() + resultado.nome.slice(1);
+        resposta = `Que nome bonito, ${nomeUsuario}! Prazer em te conhecer. 😊`;
+      } else {
+        const base = sortear(respostas[resultado.tipo]);
+        resposta = nomeUsuario ? base.replace('você', nomeUsuario) : base;
+      }
+
+      addMsg('ai', resposta);
+    }, 600 + Math.random() * 400);
+  }
+
+  input.focus();
+</script>
+</body>
+</html>
